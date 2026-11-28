@@ -4,7 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { TavilySearch } from "@langchain/tavily";
 import jwt from "jsonwebtoken"
-
+import connectDb from "../config/db.js"
 
  const server = new McpServer({
     name: "autonix",
@@ -19,6 +19,19 @@ const verifyAuthToken=(token)=>{
         audience:"autonix-mcp"
     })
     return payload.sub
+}
+
+const getGoogleOauthclient=async(userId,requiredService)=>{
+    connectDb()
+    const integration=await Integration.findOne({
+        userId,
+        provider:"google",
+        services:requiredService
+    }).select("+tokens.refreshToken")
+    if(!integration || !integration.tokens.refreshToken){
+        throw new Error(`Google ${requiredService}is not connected or its refresh token is unavailable`)
+    }
+    
 }
 
 server.registerTool(
@@ -90,7 +103,7 @@ server.registerTool(
         }
     }
 
-)
+)   
 
 const main=async()=>{
     const transport=new StdioServerTransport()
