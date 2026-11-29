@@ -4,7 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { TavilySearch } from "@langchain/tavily";
 import jwt from "jsonwebtoken"
-import connectDb from "../config/db.js"
+import { connectDb } from "../config/db.js"
 
  const server = new McpServer({
     name: "autonix",
