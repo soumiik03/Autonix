@@ -31,7 +31,14 @@ const getGoogleOauthclient=async(userId,requiredService)=>{
     if(!integration || !integration.tokens.refreshToken){
         throw new Error(`Google ${requiredService}is not connected or its refresh token is unavailable`)
     }
-    
+    const refresh_token=decrypt(integration?.tokens?.refreshToken)
+    const OAuthToken=new google.auth.OAuth2(
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_SECRET,
+        process.env.GOOGLE_REDIRECT_URI
+    )
+    OAuthToken.setCredentials({refresh_token})
+    return OAuthToken
 }
 
 server.registerTool(
@@ -90,13 +97,57 @@ server.registerTool(
     async({authToken,to,subject,body})=>{
         try {
             const userId=verifyAuthToken(authToken)
+            const oauthClient=await getGoogleOauthclient(userId,"gmail")
+            const gmail=google.gmail({
+                version:"v1",
+                auth:oauthClient
+            })
+            const base64Subject = Buffer.from(subject,"utf8").toString("base64");
+            const encodedSubject = `=?utf-8?B?${base64Subject}?=`;
+
+            const emailLines = [
+                `To: ${to}`,
+                `Subject: ${encodedSubject}`,
+                "MIME-Version: 1.0",
+                "Content-Type: text/plain; charset=utf-8",
+                "Content-Transfer-Encoding: 7bit",
+                "",
+                Buffer.from(body,"utf8").toString("base64")
+            ];
+            const rawEmail = emailLines.join("\r\n");
+            const encodedMessage = Buffer.from(rawEmail,"utf8")
+                .toString("base64")
+                .replace(/\+/g, "-")
+                .replace(/\//g, "_")
+                .replace(/=+$/, "");
+
+            const response=await gmail.users.messages.send({
+                userId:"me",
+                requestBody:{raw:encodedMessage}
+            })
+
+            return{
+                content:[
+                    {
+                        type:"text",
+                        text:JSON.stringify({
+                            success:true,
+                            message:"Email sent successfully",
+                            messageId:response?.data?.id,
+                            recipent:to,
+                            subject
+                        })
+                    }
+                ]
+            }
+
         } catch (error) {
             console.error(error)
             return{
                 content:[
                     {
                         type:"text",
-                        text:"web search failed"
+                        text:"send email  failed"
                     }
                 ]
             }
