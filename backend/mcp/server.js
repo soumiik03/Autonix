@@ -110,16 +110,14 @@ server.registerTool(
                 `Subject: ${encodedSubject}`,
                 "MIME-Version: 1.0",
                 "Content-Type: text/plain; charset=utf-8",
-                "Content-Transfer-Encoding: 7bit",
+                "Content-Transfer-Encoding: base64",
                 "",
                 Buffer.from(body,"utf8").toString("base64")
             ];
             const rawEmail = emailLines.join("\r\n");
             const encodedMessage = Buffer.from(rawEmail,"utf8")
-                .toString("base64")
-                .replace(/\+/g, "-")
-                .replace(/\//g, "_")
-                .replace(/=+$/, "");
+                .toString("base64url")
+                
 
             const response=await gmail.users.messages.send({
                 userId:"me",
@@ -155,6 +153,99 @@ server.registerTool(
     }
 
 )   
+
+server.registerTool(
+    "create_calender_event",
+    {
+        description:"Send an email through the authenticated user's connected Gmail accout.Only execute after explicit user approval ",
+        inputSchema:z.object(
+            {   
+                authToken:z.string().min(1),
+                summary:z.string().trim().min(1).max(200).describe("Title of the calendar event"),
+                description:z.string().trim().max(2000).optional().describe("Optional details about the event"),
+                startDateTime:z.string().datetime({offset:true}).describe("Event start date and time in ISO 8601 format"),
+                endDateTime:z.string().datetime({offset:true}).describe("Event end date and time in ISO 8601 format"),
+                timeZone:z.literal("Asia/Kolkata").describe("Event time zone, fixed to Asia/Kolkata")
+            }
+        )
+    },
+    async({authToken,summary,description,startDateTime,endDateTime,timeZone})=>{
+        try {
+            const userId=verifyAuthToken(authToken)
+            const oauthClient=await getGoogleOauthclient(userId,"google_calender")
+            const start=new Date(startDateTime)
+            const end=new Date(endDateTime)
+
+            if(end<=start){
+                return{
+                    content:[
+                        {
+                            type:"text",
+                            text:"The event end time must be later than the start time"
+                        }
+                    ]
+                }
+            }
+            if(start<= new Date()){
+                return{
+                    content:[
+                        {
+                            type:"text",
+                            text:"The event start time must be in the future"
+                        }
+                    ]
+                }
+            }
+
+            const calender=google.calender({
+                version:"v3",
+                auth:oauthClient
+            })
+            
+            const response=await calender.events.insert({
+                calenderId:"primary",
+                requestBody:{
+                    summary,
+                    ...(description?{description}:{}),
+                    start:{dateTime:start.toISOString(),timeZone},
+                    end:{dateTime:end.toISOString(),timeZone}
+                }
+            })
+
+            
+            return{
+                content:[
+                    {
+                        type:"text",
+                        text:JSON.stringify({
+                            success:true,
+                            message:"Calender event created successfully",
+                            event:{
+                                id:response.data.id,
+                                summary:response.data.summary,
+                                start:response.data.start,
+                                end:response.data.end,
+                                htmlLink:response.data.htmlLink
+                            }
+                        })
+                    }
+                ]
+            }
+
+        } catch (error) {
+            console.error(error)
+            return{
+                content:[
+                    {
+                        type:"text",
+                        text:"create event failed"
+                    }
+                ]
+            }
+        }
+    }
+
+) 
 
 const main=async()=>{
     const transport=new StdioServerTransport()

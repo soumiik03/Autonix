@@ -59,8 +59,13 @@ export const createAgentGraph = async (agent, userId) => {
     "autonix_send_email",
   ]);
 
+  const createEventMCPTool = findTools(mcptools, [
+    "create_calender_event",
+    "autonix_create_calender_event",
+  ]);
+
   const finalTools = [];
-  
+
   if (webSerachMCPTool) {
     finalTools.push(
       new DynamicStructuredTool({
@@ -81,6 +86,7 @@ export const createAgentGraph = async (agent, userId) => {
       }),
     );
   }
+
   if (sendEmailMCPTool) {
     finalTools.push(
       new DynamicStructuredTool({
@@ -111,6 +117,53 @@ export const createAgentGraph = async (agent, userId) => {
     );
   }
 
+  if (sendEmailMCPTool) {
+    finalTools.push(
+      new DynamicStructuredTool({
+        name: "create_calender_event",
+        description:
+          "Send an email through the authenticated user's connected Gmail account to a specified recipient after explicit user approval. Never ask for authentication tokens, API keys, passwords, or user IDs. The application will request explicit approval before sending the email.",
+        schema: z.object({
+          summary: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .describe("Title of the calendar event"),
+          description: z
+            .string()
+            .trim()
+            .max(2000)
+            .optional()
+            .describe("Optional details about the event"),
+          startDateTime: z
+            .string()
+            .datetime({ offset: true })
+            .describe("Event start date and time in ISO 8601 format"),
+          endDateTime: z
+            .string()
+            .datetime({ offset: true })
+            .describe("Event end date and time in ISO 8601 format"),
+          timeZone: z
+            .literal("Asia/Kolkata")
+            .describe("Event time zone, fixed to Asia/Kolkata"),
+        }),
+        func: async ({ summary,description,startDateTime,endDateTime,timeZone }) => {
+          try {
+            const authToken = makeAuthToken(userId);
+            const result = await createEventMCPTool.invoke({
+              summary,description,startDateTime,endDateTime,timeZone
+            });
+            console.log(result);
+            return result;
+          } catch (error) {
+            console.error("MCP search error:", error);
+          }
+        },
+      }),
+    );
+  }
+
   const llmWithTools = llm.bindTools(finalTools);
 
   const currentDateTime = new Intl.DateTimeFormat("en-IN", {
@@ -124,7 +177,6 @@ Use web_search for current weather, latest news, and any information that may ha
   const approvalTools = new Set([
     "set_email",
     "create_calender_event",
-    "publish instagram image",
   ]);
 
   const chatNode = async (state) => {
