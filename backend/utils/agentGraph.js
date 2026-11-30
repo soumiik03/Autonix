@@ -288,7 +288,8 @@ export const createAgentGraph = async (agent, userId) => {
   }).format(new Date());
 
   const systemPrompt = `You are ${agent.name}. Follow these instructions: ${agent.instructions}
-Use web_search for current weather, latest news, and any information that may have changed. Do not guess current information.`;
+  Use web_search for current weather, latest news, and any information that may have changed. Do not guess current information.`;
+
   const approvalTools = new Set([
     "send_email",
     "create_calender_event",
