@@ -5,6 +5,9 @@ import { z } from "zod";
 import { TavilySearch } from "@langchain/tavily";
 import jwt from "jsonwebtoken"
 import { connectDb } from "../config/db.js"
+import { google } from "googleapis";
+import Integration from "../models/Integration.model.js";
+import { decrypt } from "../config/encrypt-decrypt.js";
 
  const server = new McpServer({
     name: "autonix",
@@ -22,16 +25,16 @@ const verifyAuthToken=(token)=>{
 }
 
 const getGoogleOauthclient=async(userId,requiredService)=>{
-    connectDb()
+    await connectDb()
     const integration=await Integration.findOne({
         userId,
         provider:"google",
         services:requiredService
-    }).select("+tokens.refreshToken")
-    if(!integration || !integration.tokens.refreshToken){
+    }).select("+token.refreshToken")
+    if(!integration || !integration.token?.refreshToken){
         throw new Error(`Google ${requiredService}is not connected or its refresh token is unavailable`)
     }
-    const refresh_token=decrypt(integration?.tokens?.refreshToken)
+    const refresh_token=decrypt(integration.token.refreshToken)
     const OAuthToken=new google.auth.OAuth2(
         process.env.GOOGLE_CLIENT_ID,
         process.env.GOOGLE_CLIENT_SECRET,
@@ -239,6 +242,168 @@ server.registerTool(
                     {
                         type:"text",
                         text:"create event failed"
+                    }
+                ]
+            }
+        }
+    }
+
+) 
+
+server.registerTool(
+    "list_calendar_events",
+    {
+        description:"List events from the authenticated user's connected Google Calendar",
+        inputSchema:z.object(
+            {
+                authToken:z.string().min(1),
+                timeMin:z.string().datetime({offset:true}).optional(),
+                timeMax:z.string().datetime({offset:true}).optional(),
+                query:z.string().optional(),
+                maxResults:z.number().int().min(1).max(250).optional().default(10),
+                pageToken:z.string().optional()
+            }
+        )
+    },
+    async({authToken,timeMin,timeMax,query,maxResults,pageToken})=>{
+        try {
+            const userId=verifyAuthToken(authToken)
+            const oauthClient=await getGoogleOauthclient(userId,"google_calender")
+            const calendar=google.calendar({
+                version:"v3",
+                auth:oauthClient
+            })
+
+            const listResponse=await calendar.events.list({
+                calendarId:"primary",
+                ...(timeMin ? {timeMin} : {}),
+                ...(timeMax ? {timeMax} : {}),
+                ...(query ? {q:query} : {}),
+                maxResults,
+                singleEvents:true,
+                orderBy:"startTime",
+                ...(pageToken ? {pageToken} : {})
+            })
+
+            const events=(listResponse.data.items || []).map((event)=>({
+                id:event.id,
+                summary:event.summary || "(No title)",
+                description:event.description || "",
+                start:event.start,
+                end:event.end,
+                htmlLink:event.htmlLink,
+                status:event.status
+            }))
+
+            return{
+                content:[
+                    {
+                        type:"text",
+                        text:JSON.stringify({
+                            success:true,
+                            count:events.length,
+                            nextPageToken:listResponse.data.nextPageToken || null,
+                            events
+                        })
+                    }
+                ]
+            }
+        } catch (error) {
+            console.error(error)
+            return{
+                content:[
+                    {
+                        type:"text",
+                        text:"list calendar events failed"
+                    }
+                ]
+            }
+        }
+    }
+)
+
+server.registerTool(
+    "list_emails",
+    {
+        description:"List emails from the authenticated user's connected Gmail account",
+        inputSchema:z.object(
+            {   
+                authToken:z.string().min(1),
+                query:z.string().optional().default(""),
+                maxResults:z.number().int().min(1).max(100).optional().default(10),
+                pageToken:z.string().optional()
+            }
+        )
+    },
+    async({authToken,query,maxResults,pageToken})=>{
+        try {
+            const userId=verifyAuthToken(authToken)
+            const oauthClient=await getGoogleOauthclient(userId,"gmail")
+
+            const gmail=google.gmail({
+                version:"v1",
+                auth:oauthClient
+            })
+            
+            const listResponse=await gmail.users.messages.list({
+                userId:"me",
+                q:query,
+                maxResults,
+                ...(pageToken ? {pageToken} : {})
+            })
+
+            const messagesRef=listResponse.data.messages || []
+
+            const emails=await Promise.all(
+                messagesRef.map(async(ref)=>{
+                    const response=await gmail.users.messages.get({
+                        id:ref.id,
+                        userId:"me",
+                        format:"metadata",
+                        metadataHeaders:["From","To","Subject","Date"]
+                    })
+                    const message=response?.data
+                    const headers=message?.payload?.headers || []
+                    const getHeader=(headers,name)=>{
+                        return headers.find(
+                            (header)=>header.name?.toLowerCase()===name.toLowerCase()
+                        )?.value || ""
+                    }
+                    return{
+                        id:message.id,
+                        threadId:message.threadId,
+                        from:getHeader(headers,"From"),
+                        to:getHeader(headers,"To"),
+                        subject:getHeader(headers,"Subject") || "(No subject)",
+                        date:getHeader(headers,"Date"),
+                        snippet:message.snippet || "",
+                        unread:(message.labelIds || []).includes("UNREAD")
+                    }
+                })
+            )
+            
+            return{
+                content:[
+                    {
+                        type:"text",
+                        text:JSON.stringify({
+                            success:true,
+                            query,
+                            count:emails.length,
+                            nextPageToken:listResponse.data.nextPageToken || null,
+                            emails
+                        })
+                    }
+                ]
+            }
+
+        } catch (error) {
+            console.error(error)
+            return{
+                content:[
+                    {
+                        type:"text",
+                        text:"list email failed"
                     }
                 ]
             }
