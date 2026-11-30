@@ -24,6 +24,12 @@ const verifyAuthToken=(token)=>{
     return payload.sub
 }
 
+const getHeader=(headers=[],name)=>{
+    const header=headers.find((h)=>h.name.toLowerCase()===name.toLowerCase())
+    return header?.value || ""
+}
+
+
 const getGoogleOauthclient=async(userId,requiredService)=>{
     await connectDb()
     const integration=await Integration.findOne({

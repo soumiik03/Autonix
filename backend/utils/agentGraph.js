@@ -32,7 +32,7 @@ const checkpointer = new MongoDBSaver({ client, dbName: "langgraph" });
 const findTools = (tools, names) => {
   return tools.find((tool) => names?.includes(tool.name));
 };
-const limitMessageContext = (message, maxChar = 4000) => {
+const limitMessageContext = (message, maxChar = 2000) => {
   if (typeof message.content != "string") {
     return message;
   }
@@ -63,6 +63,16 @@ export const createAgentGraph = async (agent, userId) => {
     "create_calender_event",
     "autonix_create_calender_event",
   ]);
+  const listEmailMCPTool = findTools(mcptools, [
+    "list_emails",
+    "autonix_list_emails",
+  ]);
+  const listCalenderEventMCPTool = findTools(mcptools, [
+    "list_calender_events",
+    "list_calendar_events",
+    "autonix_list_calender_events",
+    "autonix_list_calendar_events",
+  ]);
 
   const finalTools = [];
 
@@ -70,7 +80,8 @@ export const createAgentGraph = async (agent, userId) => {
     finalTools.push(
       new DynamicStructuredTool({
         name: "web_search",
-        description: `Search the web for cuurent information ,news,tutorials,documentation,and factual questions`,
+        description:
+          "Search the web for current information, news, tutorials, documentation, and factual questions.",
         schema: z.object({
           query: z.string().describe("The Search query"),
         }),
@@ -92,7 +103,7 @@ export const createAgentGraph = async (agent, userId) => {
       new DynamicStructuredTool({
         name: "send_email",
         description:
-          "Send an email through the authenticated user's connected Gmail account to a specified recipient after explicit user approval. Never ask for authentication tokens, API keys, passwords, or user IDs. The application will request explicit approval before sending the email.",
+          "Send an email from the user's connected Gmail account after the user approves it.",
         schema: z.object({
           to: z.string().email().describe("recipient email address"),
           subject: z.string().trim().min(1).max(200).describe("email subject"),
@@ -117,12 +128,12 @@ export const createAgentGraph = async (agent, userId) => {
     );
   }
 
-  if (sendEmailMCPTool) {
+  if (createEventMCPTool) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "create_calender_event",
         description:
-          "Send an email through the authenticated user's connected Gmail account to a specified recipient after explicit user approval. Never ask for authentication tokens, API keys, passwords, or user IDs. The application will request explicit approval before sending the email.",
+          "Create a calendar event in the user's connected Google Calendar after the user approves it.",
         schema: z.object({
           summary: z
             .string()
@@ -148,11 +159,16 @@ export const createAgentGraph = async (agent, userId) => {
             .literal("Asia/Kolkata")
             .describe("Event time zone, fixed to Asia/Kolkata"),
         }),
-        func: async ({ summary,description,startDateTime,endDateTime,timeZone }) => {
+        func: async ({ summary, description, startDateTime, endDateTime, timeZone }) => {
           try {
             const authToken = makeAuthToken(userId);
             const result = await createEventMCPTool.invoke({
-              summary,description,startDateTime,endDateTime,timeZone
+              authToken,
+              summary,
+              description,
+              startDateTime,
+              endDateTime,
+              timeZone,
             });
             console.log(result);
             return result;
@@ -164,6 +180,105 @@ export const createAgentGraph = async (agent, userId) => {
     );
   }
 
+  if (listEmailMCPTool) {
+    finalTools.push(
+      new DynamicStructuredTool({
+        name: "list_emails",
+        description: "List emails from the user's connected Gmail account.",
+        schema: z.object({
+          query: z
+            .string()
+            .optional()
+            .default("")
+            .describe("Optional Gmail search text, such as from:alice@example.com"),
+          maxResults: z
+            .number()
+            .int()
+            .min(1)
+            .max(100)
+            .optional()
+            .default(10)
+            .describe("Maximum number of emails to return"),
+          pageToken: z
+            .string()
+            .optional()
+            .describe("Token for loading the next page of emails"),
+        }),
+        func: async ({ query, maxResults, pageToken }) => {
+          try {
+            const authToken = makeAuthToken(userId);
+            const result = await listEmailMCPTool.invoke({
+              authToken,
+              query,
+              maxResults,
+              pageToken,
+            });
+            return result;
+          } catch (error) {
+            console.error("MCP list emails error:", error);
+            return JSON.stringify({ error: "listing emails failed" });
+          }
+        },
+      }),
+    );
+  }
+
+  if (listCalenderEventMCPTool) {
+    finalTools.push(
+      new DynamicStructuredTool({
+        name: "list_calendar_events",
+        description: "List events from the user's connected Google Calendar.",
+        schema: z.object({
+          timeMin: z
+            .string()
+            .datetime({ offset: true })
+            .optional()
+            .describe("Only include events starting after this time"),
+          timeMax: z
+            .string()
+            .datetime({ offset: true })
+            .optional()
+            .describe("Only include events ending before this time"),
+          query: z
+            .string()
+            .optional()
+            .describe("Optional text to search for in event details"),
+          maxResults: z
+            .number()
+            .int()
+            .min(1)
+            .max(250)
+            .optional()
+            .default(10)
+            .describe("Maximum number of events to return"),
+          pageToken: z
+            .string()
+            .optional()
+            .describe("Token for loading the next page of events"),
+        }),
+        func: async ({ timeMin, timeMax, query, maxResults, pageToken }) => {
+          try {
+            const authToken = makeAuthToken(userId);
+            const result = await listCalenderEventMCPTool.invoke({
+              authToken,
+              timeMin,
+              timeMax,
+              query,
+              maxResults,
+              pageToken,
+            });
+            return result;
+          } catch (error) {
+            console.error("MCP list calendar events error:", error);
+            return JSON.stringify({ error: "listing calendar events failed" });
+          }
+        },
+      }),
+    );
+  }
+
+
+  
   const llmWithTools = llm.bindTools(finalTools);
 
   const currentDateTime = new Intl.DateTimeFormat("en-IN", {
@@ -175,7 +290,7 @@ export const createAgentGraph = async (agent, userId) => {
   const systemPrompt = `You are ${agent.name}. Follow these instructions: ${agent.instructions}
 Use web_search for current weather, latest news, and any information that may have changed. Do not guess current information.`;
   const approvalTools = new Set([
-    "set_email",
+    "send_email",
     "create_calender_event",
   ]);
 
