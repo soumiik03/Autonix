@@ -22,6 +22,11 @@ export const chat=async (req, res)=>{
 
     }catch(err){
         console.error(err);
+        if (err?.status === 429 || err?.rateLimitType) {
+            return res.status(429).json({
+                error: "AI service rate limit reached. Please try again in a few seconds.",
+            });
+        }
         return res.status(500).json({error:"Internal server error"})
     }    
 }
@@ -39,13 +44,13 @@ export const agentChat=async (req, res)=>{
             return res.status(400).json({messages:"Agent not found"})
         }
 
-        const threadId = `${req.user._id.toString()}:${existingAgent._id}`;
+        const threadId = `${req.user._id.toString()}:${existingAgent._id}:${conversationId}`;
         const graph=await createAgentGraph(existingAgent,req.user._id.toString())
         const result=await graph.invoke({
             messages:[
                     new HumanMessage(messages),
             ]
-            },{configurable:{thread_id:threadId},recursionLimit:5
+            },{configurable:{thread_id:threadId},recursionLimit:10
         })
 
         const lastMessage=result.messages[result.messages.length-1].content;
@@ -53,6 +58,11 @@ export const agentChat=async (req, res)=>{
 
     }catch(err){
         console.error(err);
+        if (err?.status === 429 || err?.rateLimitType) {
+            return res.status(429).json({
+                error: "AI service rate limit reached. Please try again in a few seconds.",
+            });
+        }
         return res.status(500).json({error:"Internal server error"})
     }    
 }

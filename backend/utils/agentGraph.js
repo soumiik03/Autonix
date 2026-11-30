@@ -12,8 +12,8 @@ import jwt from "jsonwebtoken";
 const llm = new ChatGroq({
   model: "openai/gpt-oss-120b",
   temperature: 0,
-  maxTokens: 1024,
-  maxRetries: 2,
+  maxTokens: 512,
+  maxRetries: 0,
 });
 
 const makeAuthToken = (userId) => {
@@ -103,10 +103,16 @@ export const createAgentGraph = async (agent, userId) => {
       new DynamicStructuredTool({
         name: "send_email",
         description:
-          "Send an email from the user's connected Gmail account after the user approves it.",
+          "Send an email from the user's connected Gmail account.",
         schema: z.object({
           to: z.string().email().describe("recipient email address"),
-          subject: z.string().trim().min(1).max(200).describe("email subject"),
+          subject: z
+            .string()
+            .trim()
+            .max(200)
+            .optional()
+            .default("")
+            .describe("Optional email subject"),
           body: z.string().trim().min(1).max(2000).describe("email body"),
         }),
         func: async ({ to, subject, body }) => {
@@ -121,7 +127,8 @@ export const createAgentGraph = async (agent, userId) => {
             console.log(result);
             return result;
           } catch (error) {
-            console.error("MCP search error:", error);
+            console.error("MCP send email error:", error);
+            return JSON.stringify({ error: "sending email failed" });
           }
         },
       }),
@@ -133,7 +140,7 @@ export const createAgentGraph = async (agent, userId) => {
       new DynamicStructuredTool({
         name: "create_calender_event",
         description:
-          "Create a calendar event in the user's connected Google Calendar after the user approves it.",
+          "Create a calendar event in the user's connected Google Calendar.",
         schema: z.object({
           summary: z
             .string()
@@ -173,7 +180,8 @@ export const createAgentGraph = async (agent, userId) => {
             console.log(result);
             return result;
           } catch (error) {
-            console.error("MCP search error:", error);
+            console.error("MCP create calendar event error:", error);
+            return JSON.stringify({ error: "creating calendar event failed" });
           }
         },
       }),
@@ -288,7 +296,11 @@ export const createAgentGraph = async (agent, userId) => {
   }).format(new Date());
 
   const systemPrompt = `You are ${agent.name}. Follow these instructions: ${agent.instructions}
-  Use web_search for current weather, latest news, and any information that may have changed. Do not guess current information.`;
+The current date and time is ${currentDateTime} in Asia/Kolkata.
+You can use the connected Gmail and Google Calendar tools. When the user directly asks you to send an email or create a calendar event, call the matching tool. Do not say that you cannot do it and do not give manual instructions instead.
+Treat a direct request to send an email or create an event as the user's approval to perform that action.
+Use Asia/Kolkata for calendar times. Convert relative dates such as "today" using the current date above.
+Use web_search for current weather, latest news, and any information that may have changed. Do not guess current information.`;
 
   const approvalTools = new Set([
     "send_email",

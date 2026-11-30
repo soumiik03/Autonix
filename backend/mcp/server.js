@@ -93,12 +93,12 @@ server.registerTool(
 server.registerTool(
     "send_email",
     {
-        description:"Send an email through the authenticated user's connected Gmail accout.Only execute after explicit user approval ",
+        description:"Send an email through the authenticated user's connected Gmail account.",
         inputSchema:z.object(
             {   
                 authToken:z.string().min(1),
                 to:z.string().email(),
-                subject:z.string().trim().min(1).max(200),
+                subject:z.string().trim().max(200).optional().default(""),
                 body:z.string().trim().min(1).max(2000)
             }
         )
@@ -154,7 +154,7 @@ server.registerTool(
                 content:[
                     {
                         type:"text",
-                        text:"send email  failed"
+                        text:JSON.stringify({success:false,error:"send email failed"})
                     }
                 ]
             }
@@ -166,7 +166,7 @@ server.registerTool(
 server.registerTool(
     "create_calender_event",
     {
-        description:"Send an email through the authenticated user's connected Gmail accout.Only execute after explicit user approval ",
+        description:"Create an event in the authenticated user's connected Google Calendar.",
         inputSchema:z.object(
             {   
                 authToken:z.string().min(1),
@@ -206,13 +206,13 @@ server.registerTool(
                 }
             }
 
-            const calender=google.calender({
+            const calendar=google.calendar({
                 version:"v3",
                 auth:oauthClient
             })
             
-            const response=await calender.events.insert({
-                calenderId:"primary",
+            const response=await calendar.events.insert({
+                calendarId:"primary",
                 requestBody:{
                     summary,
                     ...(description?{description}:{}),
@@ -247,7 +247,7 @@ server.registerTool(
                 content:[
                     {
                         type:"text",
-                        text:"create event failed"
+                        text:JSON.stringify({success:false,error:"create event failed"})
                     }
                 ]
             }
