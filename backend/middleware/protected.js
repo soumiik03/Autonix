@@ -16,7 +16,7 @@ const protect=async(req,res,next)=>{
         next()
 
     } catch (error) {
-        return res.status(500).json({messgae:`Protect Error ${error}`})
+        return res.status(401).json({messgae:"Unauthorized"})
     }
 }
 export default protect
