@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { me } from "./features/auth";
 import { setUserData } from "../redux/userSlice";
 const Login = lazy(() => import("./pages/Login"));
-import { Home } from "./pages/Home";
+const Home = lazy(() => import("./pages/Home").then((module) => ({ default: module.Home })));
 import { Agents } from "./pages/Agents";
 import { Integration } from "./pages/Integration";
 import { CreateAgent } from "./pages/CreateAgents";
