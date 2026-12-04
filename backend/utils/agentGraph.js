@@ -1,6 +1,6 @@
-import { SystemMessage } from "@langchain/core/messages";
+import { SystemMessage, ToolMessage } from "@langchain/core/messages";
 import { ChatGroq } from "@langchain/groq";
-import { StateGraph, MessagesAnnotation } from "@langchain/langgraph";
+import { StateGraph, MessagesAnnotation, interrupt } from "@langchain/langgraph";
 import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
 import { MongoClient } from "mongodb";
@@ -323,7 +323,139 @@ Use web_search for current weather, latest news, and any information that may ha
 
   const toolNode = new ToolNode(finalTools);
 
-  const actionApprovalNode = () => {};
+  const actionApprovalNode = (state) => {
+    const messages = state.messages || [];
+    const lastMessage = messages[messages.length - 1];
+    const tool_calls = lastMessage?.tool_calls || [];
+
+    if (tool_calls.length !== 1 || !approvalTools.has(tool_calls[0].name)) {
+      return {
+        messages: tool_calls.map(
+          (Call) =>
+            new ToolMessage({
+              tool_call_id: Call.id,
+              content: JSON.stringify({
+                success: false,
+                message: "Please request one approval-protected action at a time.",
+              }),
+            }),
+        ),
+      };
+    }
+
+    const actionCall = tool_calls[0];
+    const args = actionCall.args || {};
+
+    if (actionCall.name === "send_email") {
+      const { to, subject, body } = args;
+      if (
+        typeof to !== "string" ||
+        typeof subject !== "string" ||
+        typeof body !== "string" ||
+        !to.trim() ||
+        !subject.trim() ||
+        !body.trim()
+      ) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                message:
+                  "Email actions require a recipient, subject, and body.",
+              }),
+            }),
+          ],
+        };
+      }
+
+      const decision = interrupt({
+        type: "email_approval",
+        tool_call_id: actionCall.id,
+        email: { to, subject, body },
+        message: "Review the email details and approve or reject the action.",
+      });
+
+      if (decision?.approved !== true) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                message: "Email rejected. No email was sent.",
+              }),
+            }),
+          ],
+        };
+      }
+    }
+
+    if (actionCall.name === "create_calender_event") {
+      const {
+        summary,
+        description,
+        startDateTime,
+        endDateTime,
+        timeZone,
+      } = args;
+      if (
+        typeof summary !== "string" ||
+        typeof description !== "string" ||
+        typeof startDateTime !== "string" ||
+        typeof endDateTime !== "string" ||
+        typeof timeZone !== "string" ||
+        !summary.trim() ||
+        !description.trim() ||
+        !startDateTime.trim() ||
+        !endDateTime.trim() ||
+        !timeZone.trim()
+      ) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                message:
+                  "Calendar event actions require a summary, description, start date/time, end date/time, and time zone.",
+              }),
+            }),
+          ],
+        };
+      }
+
+      const decision = interrupt({
+        type: "calendar_approval",
+        tool_call_id: actionCall.id,
+        event: {
+          summary,
+          description,
+          startDateTime,
+          endDateTime,
+          timeZone,
+        },
+        message: "Review the calendar event details and approve or reject the action.",
+      });
+
+      if (decision?.approved !== true) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                message: "Calendar event rejected. No event was created.",
+              }),
+            }),
+          ],
+        };
+      }
+    }
+
+    return {};
+  };
 
   const routeAfterChat = (state) => {
     const messages = state.messages || [];
