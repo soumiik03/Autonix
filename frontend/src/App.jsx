@@ -7,7 +7,7 @@ const Login = lazy(() => import("./pages/Login"));
 const Home = lazy(() => import("./pages/Home").then((module) => ({ default: module.Home })));
 const Agents = lazy(() => import("./pages/Agents").then((module) => ({ default: module.Agents })));
 import { Integration } from "./pages/Integration";
-import { CreateAgent } from "./pages/CreateAgents";
+const CreateAgent = lazy(() => import("./pages/CreateAgents").then((module) => ({ default: module.CreateAgent })));
 import { Chat } from "./pages/Chat";
 import { Pricing } from "./pages/Pricing";
 import "./App.css";
