@@ -42,13 +42,6 @@ export const chat=async (req, res)=>{
     }    
 }
 
-const formatResult=(result)=>{
-    const lastMessage=result.messages[result.messages.length-1].content;
-    return {
-        aiResponse: lastMessage,
-    };
-}
-
 export const agentChat=async (req, res)=>{
     try{
         const { messages,agent } = req.body;
