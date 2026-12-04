@@ -9,7 +9,7 @@ const Agents = lazy(() => import("./pages/Agents").then((module) => ({ default: 
 import { Integration } from "./pages/Integration";
 const CreateAgent = lazy(() => import("./pages/CreateAgents").then((module) => ({ default: module.CreateAgent })));
 const Chat = lazy(() => import("./pages/Chat").then((module) => ({ default: module.Chat })));
-import { Pricing } from "./pages/Pricing";
+const Pricing = lazy(() => import("./pages/Pricing").then((module) => ({ default: module.Pricing })));
 import "./App.css";
 
 function ProtectedRoute({ children, isAuthenticated }) {
