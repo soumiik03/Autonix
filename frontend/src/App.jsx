@@ -5,7 +5,7 @@ import { me } from "./features/auth";
 import { setUserData } from "../redux/userSlice";
 const Login = lazy(() => import("./pages/Login"));
 const Home = lazy(() => import("./pages/Home").then((module) => ({ default: module.Home })));
-import { Agents } from "./pages/Agents";
+const Agents = lazy(() => import("./pages/Agents").then((module) => ({ default: module.Agents })));
 import { Integration } from "./pages/Integration";
 import { CreateAgent } from "./pages/CreateAgents";
 import { Chat } from "./pages/Chat";
