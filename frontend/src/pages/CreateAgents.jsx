@@ -1,32 +1,12 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Globe2,
-  Mail,
-  CalendarDays,
-  LoaderCircle,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
-import { Textarea } from "../components/ui/textarea";
-import { Checkbox } from "../components/ui/checkbox";
-import { Label } from "../components/ui/label";
 import { SiteHeader } from "../components/SiteHeader";
 import { createAgent, getAllAgents } from "../features/agent";
-
-const availableTools = [
-  { id: "web_search", label: "Web search", Icon: Globe2 },
-  { id: "gmail", label: "Gmail", Icon: Mail },
-  { id: "google_calendar", label: "Google Calendar", Icon: CalendarDays },
-];
-
-const fieldClasses =
-  "h-11 rounded-[10px] border-[#d9d9d9] px-3 shadow-none transition-colors duration-200 focus-visible:border-[#171717] focus-visible:ring-1 focus-visible:ring-[#171717]";
-const textAreaClasses =
-  "min-h-[132px] resize-none rounded-[10px] border-[#d9d9d9] px-3 py-3 shadow-none transition-colors duration-200 focus-visible:border-[#171717] focus-visible:ring-1 focus-visible:ring-[#171717]";
+import { AgentDetailsFields } from "./AgentDetailsFields";
+import { CapabilityPicker } from "./CapabilityPicker";
 
 function normalizeName(name) {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
@@ -50,14 +30,6 @@ function validateAgent({ name, instructions, knowledgeBase, tools, agents }) {
   return "";
 }
 
-function CharacterCount({ value, maxLength }) {
-  return (
-    <span className="self-end text-[12px] leading-[1.33] text-[#737373]">
-      {value.length} / {maxLength}
-    </span>
-  );
-}
-
 export function CreateAgent() {
   const navigate = useNavigate();
   const agents = useSelector((state) => state.agent.agents);
@@ -69,9 +41,10 @@ export function CreateAgent() {
   const [loading, setLoading] = useState(false);
 
   const toggleTool = (toolId) => {
-    setTools((currentTools) => currentTools.includes(toolId)
-      ? currentTools.filter((id) => id !== toolId)
-      : [...currentTools, toolId]);
+    setTools((currentTools) => {
+      if (currentTools.includes(toolId)) return currentTools.filter((id) => id !== toolId);
+      return [...currentTools, toolId];
+    });
   };
 
   const handleSubmit = async (event) => {
@@ -133,101 +106,8 @@ export function CreateAgent() {
           className="rounded-[28px] border border-[#d9d9d9] bg-white p-6 shadow-none sm:p-10"
           onSubmit={handleSubmit}
         >
-          <section className="border-b border-[#e5e5e5] pb-8">
-            <h2 className="mb-2 text-[18px] font-medium leading-[1.38] tracking-[-0.025em]">
-              Agent details
-            </h2>
-            <p className="mb-6 text-[14px] leading-[1.5] text-[#737373]">
-              Give your agent enough context to make good decisions.
-            </p>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              <div className="flex flex-col gap-2 sm:col-span-2">
-                <Label
-                  className="text-[12px] font-normal text-[#171717]"
-                  htmlFor="agent-name"
-                >
-                  Agent name *
-                </Label>
-                <Input
-                  id="agent-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Research assistant"
-                  maxLength={60}
-                  required
-                  className={fieldClasses}
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label
-                  className="text-[12px] font-normal text-[#171717]"
-                  htmlFor="agent-instructions"
-                >
-                  Instructions *
-                </Label>
-                <Textarea
-                  id="agent-instructions"
-                  value={instructions}
-                  onChange={(e) => setInstructions(e.target.value)}
-                  placeholder="Describe the agent's role and how it should respond..."
-                  maxLength={1500}
-                  required
-                  className={textAreaClasses}
-                />
-                <CharacterCount value={instructions} maxLength={1500} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label
-                  className="text-[12px] font-normal text-[#171717]"
-                  htmlFor="agent-knowledge"
-                >
-                  Knowledge base *
-                </Label>
-                <Textarea
-                  id="agent-knowledge"
-                  value={knowledgeBase}
-                  onChange={(e) => setKnowledgeBase(e.target.value)}
-                  placeholder="Add context or reference material..."
-                  maxLength={3000}
-                  required
-                  className={textAreaClasses}
-                />
-                <CharacterCount value={knowledgeBase} maxLength={3000} />
-              </div>
-            </div>
-          </section>
-          <section className="border-b border-[#e5e5e5] py-8">
-            <h2 className="mb-2 text-[18px] font-medium leading-[1.38] tracking-[-0.025em]">
-              Capabilities
-            </h2>
-            <p className="mb-6 text-[14px] leading-[1.5] text-[#737373]">
-              Select the tools this agent can use.
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {availableTools.map(({ id, label, Icon }) => (
-                <Label
-                  className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-[#d9d9d9] px-4 py-4 text-[14px] font-normal text-[#171717] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#171717] hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
-                  htmlFor={id}
-                  key={id}
-                >
-                  <Checkbox
-                    id={id}
-                    checked={tools.includes(id)}
-                    onCheckedChange={() => toggleTool(id)}
-                  />
-                  <Icon size={16} /> {label}
-                </Label>
-              ))}
-            </div>
-            {error && (
-              <p
-                className="mt-4 text-[14px] leading-[1.5] text-[#171717]"
-                role="alert"
-              >
-                {error}
-              </p>
-            )}
-          </section>
+          <AgentDetailsFields name={name} instructions={instructions} knowledgeBase={knowledgeBase} onNameChange={(event) => setName(event.target.value)} onInstructionsChange={(event) => setInstructions(event.target.value)} onKnowledgeBaseChange={(event) => setKnowledgeBase(event.target.value)} />
+          <CapabilityPicker selectedTools={tools} onToggleTool={toggleTool} error={error} />
           <div className="flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
             <span className="text-[12px] leading-[1.33] text-[#737373]">
               All fields are required.
