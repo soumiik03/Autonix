@@ -50,9 +50,34 @@ const limitMessageContext = (message, maxChar = 2000) => {
   };
 };
 
+const getMessageText = (message) => {
+  if (typeof message?.content === "string") return message.content.trim();
+  if (Array.isArray(message?.content)) {
+    return message.content
+      .map((part) => (typeof part === "string" ? part : part?.text || ""))
+      .join(" ")
+      .trim();
+  }
+  return "";
+};
+
+const getLastAssistantText = (messages = []) => {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    const messageType = message?.type || message?._getType?.();
+    if (messageType === "ai" || messageType === "assistant") {
+      const text = getMessageText(message);
+      if (text) return text;
+    }
+  }
+  return "The action was completed successfully.";
+};
+
 export const createAgentGraph = async (agent, userId) => {
   const mcptools = await getMcpTools();
   console.log(mcptools.map((tool) => tool.name));
+  const selectedCapabilities = new Set(agent.tools || []);
+  const canUse = (capability) => selectedCapabilities.has(capability);
 
   const webSerachMCPTool = findTools(mcptools, [
     "web_search",
@@ -81,7 +106,7 @@ export const createAgentGraph = async (agent, userId) => {
 
   const finalTools = [];
 
-  if (webSerachMCPTool) {
+  if (canUse("web_search") && webSerachMCPTool) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "web_search",
@@ -103,7 +128,7 @@ export const createAgentGraph = async (agent, userId) => {
     );
   }
 
-  if (sendEmailMCPTool) {
+  if (canUse("gmail") && sendEmailMCPTool) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "send_email",
@@ -140,7 +165,7 @@ export const createAgentGraph = async (agent, userId) => {
     );
   }
 
-  if (createEventMCPTool) {
+  if (canUse("google_calendar") && createEventMCPTool) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "create_calender_event",
@@ -193,7 +218,7 @@ export const createAgentGraph = async (agent, userId) => {
     );
   }
 
-  if (listEmailMCPTool) {
+  if (canUse("gmail") && listEmailMCPTool) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "list_emails",
@@ -236,7 +261,7 @@ export const createAgentGraph = async (agent, userId) => {
     );
   }
 
-  if (listCalenderEventMCPTool) {
+  if (canUse("google_calendar") && listCalenderEventMCPTool) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "list_calendar_events",
@@ -300,12 +325,18 @@ export const createAgentGraph = async (agent, userId) => {
     timeStyle: "long",
   }).format(new Date());
 
+  const enabledToolInstructions = finalTools.length
+    ? `You may use only these enabled tools: ${finalTools.map((tool) => tool.name).join(", ")}. Never use or claim to use a tool that is not in this list.`
+    : "No tools are enabled for this agent. Do not use tools or claim that you used one.";
+  const webSearchInstructions = canUse("web_search")
+    ? "Use web_search for current weather, latest news, and any information that may have changed. Do not guess current information."
+    : "You do not have web search enabled, so do not claim to have current or live information.";
   const systemPrompt = `You are ${agent.name}. Follow these instructions: ${agent.instructions}
 The current date and time is ${currentDateTime} in Asia/Kolkata.
-You can use the connected Gmail and Google Calendar tools. When the user directly asks you to send an email or create a calendar event, call the matching tool. Do not say that you cannot do it and do not give manual instructions instead.
-Treat a direct request to send an email or create an event as the user's approval to perform that action.
+${enabledToolInstructions}
+When the user directly asks you to send an email or create a calendar event, call the matching enabled tool. If that capability is not enabled, clearly say it is not enabled for this agent. Email and calendar actions require user approval before they are executed. After a tool action succeeds, briefly explain what was completed. Do not greet the user again or restart the conversation.
 Use Asia/Kolkata for calendar times. Convert relative dates such as "today" using the current date above.
-Use web_search for current weather, latest news, and any information that may have changed. Do not guess current information.`;
+${webSearchInstructions}`;
 
   const approvalTools = new Set([
     "send_email",
@@ -355,10 +386,8 @@ Use web_search for current weather, latest news, and any information that may ha
       const { to, subject, body } = args;
       if (
         typeof to !== "string" ||
-        typeof subject !== "string" ||
         typeof body !== "string" ||
         !to.trim() ||
-        !subject.trim() ||
         !body.trim()
       ) {
         return {
@@ -368,7 +397,7 @@ Use web_search for current weather, latest news, and any information that may ha
               content: JSON.stringify({
                 success: false,
                 message:
-                  "Email actions require a recipient, subject, and body.",
+                  "Email actions require a recipient and message body.",
               }),
             }),
           ],
@@ -407,12 +436,10 @@ Use web_search for current weather, latest news, and any information that may ha
       } = args;
       if (
         typeof summary !== "string" ||
-        typeof description !== "string" ||
         typeof startDateTime !== "string" ||
         typeof endDateTime !== "string" ||
         typeof timeZone !== "string" ||
         !summary.trim() ||
-        !description.trim() ||
         !startDateTime.trim() ||
         !endDateTime.trim() ||
         !timeZone.trim()
@@ -424,7 +451,7 @@ Use web_search for current weather, latest news, and any information that may ha
               content: JSON.stringify({
                 success: false,
                 message:
-                  "Calendar event actions require a summary, description, start date/time, end date/time, and time zone.",
+                  "Calendar actions require a title, start date/time, end date/time, and time zone.",
               }),
             }),
           ],
@@ -469,9 +496,7 @@ Use web_search for current weather, latest news, and any information that may ha
     if (!lastMessage?.tool_calls?.length) {
       return "__end__";
     }
-    const requiresApproval = lastMessage?.tool_calls?.some((call) => {
-      return approvalTools.has(call.name);
-    });
+    const requiresApproval = lastMessage.tool_calls.some((call) => approvalTools.has(call.name));
     return requiresApproval ? "actionApprovalNode" : "tools";
   };
 
@@ -480,7 +505,8 @@ Use web_search for current weather, latest news, and any information that may ha
   const routeAfterApproval = (state) => {
     const messages = state.messages || [];
     const lastMessage = messages[messages.length - 1];
-    if(lastMessage instanceof ToolMessage) {
+    const messageType = lastMessage?.type || lastMessage?._getType?.();
+    if (messageType === "tool") {
       return "chatNode";
     }
     return "tools";
@@ -524,7 +550,17 @@ export const resumeAgentGraph = async (agent,threadId,userId,approved,) => {
     },
   );
 
-  const lastMessage = result.messages[result.messages.length - 1].content;
+  const lastToolIndex = result.messages.reduce(
+    (latestIndex, message, index) => {
+      const messageType = message?.type || message?._getType?.();
+      return messageType === "tool" ? index : latestIndex;
+    },
+    -1,
+  );
+  const messagesAfterTool = lastToolIndex >= 0
+    ? result.messages.slice(lastToolIndex + 1)
+    : result.messages;
+  const lastMessage = getLastAssistantText(messagesAfterTool);
   return {
     aiResponse: lastMessage,
     interrupted: Boolean(result.__interrupt__?.length),

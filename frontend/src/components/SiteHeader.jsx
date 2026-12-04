@@ -3,8 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../features/auth";
 import { setUserData } from "../../redux/userSlice";
-import { Brand } from "./Brand";
 import { Button } from "./ui/button";
+import { Brand } from "./Brand";
 
 export function SiteHeader() {
   const user = useSelector((state) => state.user.userData);
@@ -19,13 +19,14 @@ export function SiteHeader() {
       navigate("/login");
     }
   };
-  const avatarLabel = user?.name || user?.email || "A";
+  const avatarLabel = user?.email?.slice(0, 1) || user?.name?.slice(0, 1) || "A";
   const showProfilePicture = user?.profilePicture && !avatarError;
 
   return (
     <header className="site-header h-[72px] border-b border-[#f0f0f0] px-6 sm:px-8 lg:px-12">
       <Link to="/" className="brand shrink-0 font-bold transition-opacity duration-200 hover:opacity-70">
-        <Brand /> AUTONIX
+        <Brand />
+        AUTONIX
       </Link>
       <nav className="header-actions gap-6 sm:gap-8" aria-label="Main navigation">
         <Link className="nav-link whitespace-nowrap text-[15px] font-medium" to="/agents">
@@ -37,6 +38,9 @@ export function SiteHeader() {
         <Link className="nav-link whitespace-nowrap text-[15px] font-medium" to="/pricing">
           Pricing
         </Link>
+        <span className="nav-credits" aria-label={`${user?.credits ?? 0} credits`}>
+          {user?.credits ?? 0} credits
+        </span>
         <span className="nav-divider mx-1" aria-hidden="true" />
         <Button
           variant="ghost"

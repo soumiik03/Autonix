@@ -1,10 +1,15 @@
 import Agent from '../models/agent.model.js';
 
+const availableTools = new Set(['web_search', 'gmail', 'google_calendar']);
+
 export const createAgent = async (req, res) => {
     try {
         const { name, knowledgeBase, instructions, tools } = req.body;
-        if(!name || !instructions || !tools || !knowledgeBase) {
+        if(!name || !instructions || !tools || !knowledgeBase || !Array.isArray(tools) || tools.length === 0) {
             return res.status(400).json({ message: 'Missing required fields' });
+        }
+        if (tools.some((tool) => !availableTools.has(tool))) {
+            return res.status(400).json({ message: 'One or more selected capabilities are not available.' });
         }
         const userId = req.user?._id; 
 
@@ -14,6 +19,9 @@ export const createAgent = async (req, res) => {
         return res.status(201).json({ message: 'Agent created successfully', agent });
     }   
     catch (error) {
+        if (error?.code === 11000) {
+            return res.status(409).json({ message: 'An agent with this name already exists. Choose a different name.' });
+        }
         res.status(500).json({ message: `Create agent server error ${error.message}` });
     }   
 }      

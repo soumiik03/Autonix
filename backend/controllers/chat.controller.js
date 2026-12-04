@@ -5,6 +5,7 @@ import {
 import chatGraph from "../utils/chatGraph.js";
 import { HumanMessage } from "@langchain/core/messages";
 import Agent from "../models/agent.model.js";
+import { deductCredits } from "../utils/deductCredits.js";
 
 export const chat=async (req, res)=>{
     try{
@@ -21,7 +22,14 @@ export const chat=async (req, res)=>{
         },{configurable:{thread_id:threadId},recursionLimit:5});
 
         const lastMessage=data.messages[data.messages.length-1].content;
-        return res.status(200).json({ aiResponse: lastMessage });
+        const creditResult = await deductCredits({
+            userId: req.user._id,
+            credits: 2,
+        });
+        return res.status(200).json({
+            aiResponse: lastMessage,
+            remainingCredits: creditResult.remainingCredits,
+        });
 
     }catch(err){
         console.error(err);
@@ -48,7 +56,7 @@ export const agentChat=async (req, res)=>{
             return res.status(400).json({error:"Missing required fields"})
         }
         const conversationId = req.body.threadId || "default";
-        const existingAgent=await Agent.findOne({name:agent})
+        const existingAgent=await Agent.findOne({name:agent, userId:req.user._id})
 
         if(!existingAgent){
             return res.status(400).json({messages:"Agent not found"})
@@ -64,8 +72,13 @@ export const agentChat=async (req, res)=>{
         })
 
         const lastMessage=result.messages[result.messages.length-1].content;
+        const creditResult = await deductCredits({
+            userId: req.user._id,
+            credits: 10,
+        });
         return res.status(200).json({ 
             aiResponse: lastMessage,
+            remainingCredits: creditResult.remainingCredits,
             interrupted:Boolean(result.__interrupt__?.length),
             interrupts:(result.__interrupt__ || []).map((item) => ({
                 id:item.id,
@@ -88,7 +101,7 @@ export const approveTool=async (req,res)=>{
     try {
         const { agent,approved } = req.body;
         const userId = req.user._id;
-        const existingAgent = await Agent.findOne({ name: agent });
+        const existingAgent = await Agent.findOne({ name: agent, userId });
         if (!existingAgent) {
             return res.status(404).json({ message:"Agent not found" });
         }
@@ -102,7 +115,15 @@ export const approveTool=async (req,res)=>{
             approved,
         );
 
-        return res.status(200).json(result);
+        const creditResult = await deductCredits({
+            userId,
+            credits: 10,
+        });
+
+        return res.status(200).json({
+            ...result,
+            remainingCredits: creditResult.remainingCredits,
+        });
     } catch (error) {
         return res.status(500).json({
             message:"approve tool controler failed",

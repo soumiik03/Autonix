@@ -3,9 +3,9 @@ import { useSelector } from "react-redux";
 import {
   ArrowLeft,
   ArrowRight,
-  Code2,
-  FileSearch2,
   Globe2,
+  Mail,
+  CalendarDays,
   LoaderCircle,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -19,8 +19,8 @@ import { createAgent, getAllAgents } from "../features/agent";
 
 const availableTools = [
   { id: "web_search", label: "Web search", Icon: Globe2 },
-  { id: "file_analysis", label: "File analysis", Icon: FileSearch2 },
-  { id: "code_execution", label: "Code execution", Icon: Code2 },
+  { id: "gmail", label: "Gmail", Icon: Mail },
+  { id: "google_calendar", label: "Google Calendar", Icon: CalendarDays },
 ];
 
 const fieldClasses =

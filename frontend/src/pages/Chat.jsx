@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Bot, CalendarDays, Check, ChevronDown, Mail, Plus, UserRound } from "lucide-react";
+import { ArrowUp, Bot, CalendarDays, Check, ChevronDown, CircleUserRound, Mail, Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { Brand } from "../components/Brand";
@@ -18,6 +18,56 @@ function cleanResponse(text) {
     .trim();
 }
 
+void cleanResponse;
+
+function inlineMarkdown(text) {
+  return text.split(/(\*\*.*?\*\*|__.*?__|`.*?`)/g).map((part, index) => {
+    if (part.startsWith("**") || part.startsWith("__")) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
+    return part;
+  });
+}
+
+function AssistantResponse({ text }) {
+  const lines = String(text || "")
+    .replace(/\r/g, "")
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/\s*\|\|\s*/g, "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => !/^\|?[-\s|]+\|?$/.test(line));
+  const blocks = [];
+  let paragraph = [];
+  let index = 0;
+  const flush = () => {
+    if (paragraph.length) blocks.push(<p key={`p-${index++}`}>{inlineMarkdown(paragraph.join(" "))}</p>);
+    paragraph = [];
+  };
+  const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+  const separator = (line) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+
+  while (index < lines.length) {
+    const line = lines[index].trim();
+    if (!line) { flush(); index += 1; continue; }
+    if (line.startsWith("|") && index + 1 < lines.length && separator(lines[index + 1])) {
+      flush();
+      const headers = cells(line);
+      const rows = [];
+      index += 2;
+      while (index < lines.length && lines[index].trim().startsWith("|")) rows.push(cells(lines[index++]));
+      blocks.push(<div className="chat-table-wrap" key={`table-${index}`}><table className="chat-table"><thead><tr>{headers.map((cell) => <th key={cell}>{inlineMarkdown(cell)}</th>)}</tr></thead><tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{headers.map((_, cellIndex) => <td key={cellIndex}>{inlineMarkdown(row[cellIndex] || "")}</td>)}</tr>)}</tbody></table></div>);
+      continue;
+    }
+    const heading = line.match(/^#{1,6}\s+(.+)/);
+    if (heading) { flush(); blocks.push(<h3 key={`h-${index}`}>{inlineMarkdown(heading[1])}</h3>); index += 1; continue; }
+    if (/^[-*]\s+/.test(line)) { flush(); blocks.push(<p className="chat-response-list-item" key={`li-${index}`}>• {inlineMarkdown(line.replace(/^[-*]\s+/, ""))}</p>); index += 1; continue; }
+    paragraph.push(line);
+    index += 1;
+  }
+  flush();
+  return <div className="chat-response">{blocks}</div>;
+}
+
 export function Chat() {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
@@ -30,6 +80,7 @@ export function Chat() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { agents, selectedAgent: savedAgent, agentsLoading } = useSelector((state) => state.agent);
+  const user = useSelector((state) => state.user.userData);
   const selectedAgent = agents.some((agent) => agent.name === savedAgent) ? savedAgent : "";
   const activeAgentName = selectedAgent || "Autonix";
   const suggestions = ["Plan my workday", "Create an agent", "Review an idea"];
@@ -152,9 +203,13 @@ export function Chat() {
           <span className="chat-brand-mark"><Brand /></span>
           <span className="chat-wordmark">AUTONIX</span>
         </Link>
-        <div className="chat-header-actions">
+          <div className="chat-header-actions">
           <Link className="chat-home-link" to="/agents">Agents</Link>
-          <span className="chat-avatar" aria-label="Account">A</span>
+          {user?.profilePicture ? (
+            <img className="chat-avatar" src={user.profilePicture} alt="" />
+          ) : (
+            <span className="chat-avatar" aria-label="Account">{user?.email?.slice(0, 1).toUpperCase() || "A"}</span>
+          )}
         </div>
       </header>
 
@@ -178,12 +233,12 @@ export function Chat() {
           {messages.map((message, index) => (
             <div className={`chat-message chat-message-${message.role}`} key={`${message.role}-${index}`}>
               <span className="chat-message-icon" aria-hidden="true">
-                {message.role === "assistant" ? <Bot size={17} /> : <UserRound size={16} />}
+                {message.role === "assistant" ? <Bot size={17} strokeWidth={1.8} /> : <CircleUserRound size={17} />}
               </span>
-              <p>{message.role === "assistant" ? cleanResponse(message.text) : message.text}</p>
+              {message.role === "assistant" ? <AssistantResponse text={message.text} /> : <p>{message.text}</p>}
             </div>
           ))}
-          {chatLoading && <p className="chat-loading">Thinking...</p>}
+          {chatLoading && <div className="chat-thinking" role="status" aria-label="Autonix is thinking"><span className="chat-thinking-label">Autonix is thinking</span><span /><span /><span /> </div>}
           {approval && <ApprovalCard approval={approval} loading={approvalLoading} onApprove={() => decideApproval(true)} onReject={() => decideApproval(false)} />}
         </div>
 

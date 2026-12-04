@@ -23,7 +23,8 @@ export const  login=async(req,res)=>{
                     profilePicture:decoded.picture
                 },
                 $setOnInsert:{
-                    firebaseUid:decoded.uid
+                    firebaseUid:decoded.uid,
+                    credits:100
                 }
             },
             {

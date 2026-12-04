@@ -7,6 +7,7 @@ import authRouter from "./routes/auth.route.js";
 import agentRouter from "./routes/agent.routes.js";
 import chatRouter from "./routes/chat.routes.js";
 import IntegrationRouter from "./routes/integration.route.js";
+import paymentRouter from "./routes/paymet.routes.js";
 
 const app=express()
 
@@ -23,6 +24,7 @@ app.use("/api/auth",authRouter)
 app.use("/api/agent",agentRouter)
 app.use("/api/chat",chatRouter)
 app.use("/api/integrations",IntegrationRouter)
+app.use("/api/payment",paymentRouter)
 
 app.listen(port,()=>{
     connectDb()
