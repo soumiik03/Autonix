@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import mongoose from "mongoose";
 import Payment from "../models/Payment.model.js";
 import User from "../models/user.model.js";
 import razorpay from "../config/razorpay.js";
@@ -66,6 +67,7 @@ export const createOrder = async (req, res) => {
 };
 
 export const verifyPayment = async (req, res) => {
+  let session;
   try {
     const userId = req.user._id;
     if (!userId) {
@@ -76,19 +78,6 @@ export const verifyPayment = async (req, res) => {
 
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({ message: "Missing required fields" });
-    }
-
-    const payment = await Payment.findOne({
-      userId,
-      razorpayOrderId: razorpay_order_id,
-    });
-
-    if (!payment) {
-      return res.status(400).json({ message: "Payment not found" });
-    }
-
-    if (payment.status === "paid") {
-      return res.status(400).json({ message: "Payment already verified" });
     }
 
     const generatedSignature = crypto
@@ -106,15 +95,47 @@ export const verifyPayment = async (req, res) => {
       return res.status(400).json({ message: "Invalid signature" });
     }
 
-    payment.status = "paid";
-    payment.razorpayPaymentId = razorpay_payment_id;
-    await payment.save();
+    session = await mongoose.startSession();
+    let user;
+    let alreadyVerified = false;
 
-    const user = await User.findByIdAndUpdate(
-      userId,
-      { $inc: { credits: payment.credits } },
-      { returnDocument: "after" },
-    );
+    await session.withTransaction(async () => {
+      const payment = await Payment.findOne({
+        userId,
+        razorpayOrderId: razorpay_order_id,
+      }).session(session);
+
+      if (!payment) {
+        const error = new Error("Payment not found");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      if (payment.status === "paid") {
+        alreadyVerified = true;
+        return;
+      }
+
+      user = await User.findByIdAndUpdate(
+        userId,
+        { $inc: { credits: payment.credits } },
+        { new: true, session },
+      );
+
+      if (!user) {
+        const error = new Error("User not found");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      payment.status = "paid";
+      payment.razorpayPaymentId = razorpay_payment_id;
+      await payment.save({ session });
+    });
+
+    if (alreadyVerified) {
+      return res.status(400).json({ message: "Payment already verified" });
+    }
 
     return res.status(200).json({
       message: "Payment verified successfully",
@@ -122,6 +143,10 @@ export const verifyPayment = async (req, res) => {
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Internal server error" });
+    res.status(err.statusCode || 500).json({
+      message: err.statusCode ? err.message : "Internal server error",
+    });
+  } finally {
+    if (session) await session.endSession();
   }
 };
