@@ -471,7 +471,15 @@ Use web_search for current weather, latest news, and any information that may ha
   };
 
   const routeFromChat = (state) => routeAfterChat(state);
-  const routeAfterApproval = () => "tools";
+  
+  const routeAfterApproval = (state) => {
+    const messages = state.messages || [];
+    const lastMessage = messages[messages.length - 1];
+    if(lastMessage instanceof ToolMessage) {
+      return "chatNode";
+    }
+    return "tools";
+  };
 
   const workflow = new StateGraph(MessagesAnnotation)
     .addNode("chatNode", chatNode)
