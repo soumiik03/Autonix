@@ -9,22 +9,21 @@ export async function chat(message, threadId) {
   return data?.aiResponse || data?.message || "";
 }
 
-export async function agentChat(message, agent) {
+export async function agentChat(message, agent, threadId) {
   const { data } = await api.post("/api/chat/agent", {
     messages: message,
     agent,
+    threadId,
   });
-  if (typeof data === "string") return data;
-  return data?.aiResponse || data?.message || "";
+  if (typeof data === "string") return { aiResponse: data };
+  return data || {};
 }
 
-export const approveTool = async (toolId) => {
-  try{
-    const { data } = await api.post("/api/chat/agent/resume", {agent,approved})
-    console.log(data)
-    return data
-  }catch(err){
-    console.error(err)
-    return err
-  }
+export async function approveTool(agent, approved, threadId) {
+  const { data } = await api.post("/api/chat/agent/resume", {
+    agent,
+    approved,
+    threadId,
+  });
+  return data || {};
 }

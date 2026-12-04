@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Bot, Check, ChevronDown, Plus, UserRound } from "lucide-react";
+import { ArrowUp, Bot, CalendarDays, Check, ChevronDown, Mail, Plus, UserRound } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { Brand } from "../components/Brand";
-import { agentChat, chat } from "../features/chat";
+import { agentChat, approveTool, chat } from "../features/chat";
 import { getAllAgents } from "../features/agent";
 import { setAgents, setAgentsLoading, setSelectedAgent } from "../../redux/agentSlice";
 
@@ -22,6 +22,8 @@ export function Chat() {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [approval, setApproval] = useState(null);
+  const [approvalLoading, setApprovalLoading] = useState(false);
   const [agentMenuOpen, setAgentMenuOpen] = useState(false);
   const threadRef = useRef(null);
   const conversationId = useRef(crypto.randomUUID());
@@ -66,12 +68,15 @@ export function Chat() {
     setChatLoading(true);
     try {
       const response = selectedAgent
-        ? await agentChat(cleanMessage, selectedAgent)
-        : await chat(cleanMessage, conversationId.current);
+        ? await agentChat(cleanMessage, selectedAgent, conversationId.current)
+        : { aiResponse: await chat(cleanMessage, conversationId.current) };
       setMessages((current) => [
         ...current,
-        { role: "assistant", text: response || "The assistant did not return a response." },
+        ...(response.aiResponse ? [{ role: "assistant", text: response.aiResponse }] : []),
       ]);
+      if (response.interrupted && response.interrupts?.[0]?.value) {
+        setApproval(response.interrupts[0].value);
+      }
     } catch (error) {
       console.error("Chat request failed:", error);
       const errorMessage = error.response?.data?.error || error.message;
@@ -81,6 +86,29 @@ export function Chat() {
       ]);
     } finally {
       setChatLoading(false);
+    }
+  }
+
+  async function decideApproval(approved) {
+    if (!approval || !selectedAgent || approvalLoading) return;
+
+    setApprovalLoading(true);
+    try {
+      const response = await approveTool(selectedAgent, approved, `${conversationId.current}`);
+      setApproval(null);
+      if (response.aiResponse) {
+        setMessages((current) => [...current, { role: "assistant", text: response.aiResponse }]);
+      }
+      if (response.interrupted && response.interrupts?.[0]?.value) {
+        setApproval(response.interrupts[0].value);
+      }
+    } catch (error) {
+      setMessages((current) => [
+        ...current,
+        { role: "assistant", text: error.response?.data?.message || "I could not process that approval." },
+      ]);
+    } finally {
+      setApprovalLoading(false);
     }
   }
 
@@ -108,6 +136,7 @@ export function Chat() {
   function startNewConversation() {
     setMessages([]);
     setDraft("");
+    setApproval(null);
     conversationId.current = crypto.randomUUID();
   }
 
@@ -155,6 +184,7 @@ export function Chat() {
             </div>
           ))}
           {chatLoading && <p className="chat-loading">Thinking...</p>}
+          {approval && <ApprovalCard approval={approval} loading={approvalLoading} onApprove={() => decideApproval(true)} onReject={() => decideApproval(false)} />}
         </div>
 
         <form className="chat-composer" onSubmit={handleSubmit}>
@@ -192,4 +222,57 @@ export function Chat() {
       </section>
     </main>
   );
+}
+
+function ApprovalCard({ approval, loading, onApprove, onReject }) {
+  let safeApproval = approval;
+  if (typeof safeApproval === "string") {
+    try {
+      safeApproval = JSON.parse(safeApproval);
+    } catch {
+      safeApproval = {};
+    }
+  }
+  const isEmail = safeApproval?.type === "email_approval";
+  const details = (isEmail ? safeApproval?.email : safeApproval?.event) || {};
+
+  return (
+    <article className="approval-card" aria-label="Approval required">
+      <div className="approval-card-heading">
+        <span className="approval-icon" aria-hidden="true">{isEmail ? <Mail size={17} /> : <CalendarDays size={17} />}</span>
+        <div>
+          <p className="approval-eyebrow">Approval required</p>
+          <h2>{isEmail ? "Send this email?" : "Create this event?"}</h2>
+        </div>
+      </div>
+      <div className="approval-details">
+        {isEmail ? (
+          <>
+            <p><span>To</span>{details.to || "Recipient unavailable"}</p>
+            <p><span>Subject</span>{details.subject || "No subject"}</p>
+            <p className="approval-body"><span>Message</span>{details.body || "Message unavailable"}</p>
+          </>
+        ) : (
+          <>
+            <p><span>Event</span>{details.summary || "Event details unavailable"}</p>
+            <p><span>When</span>{formatEventTime(details.startDateTime, details.endDateTime)}</p>
+            {details.description && <p className="approval-body"><span>Details</span>{details.description}</p>}
+          </>
+        )}
+      </div>
+      <div className="approval-actions">
+        <button type="button" className="approval-reject" onClick={onReject} disabled={loading}>Reject</button>
+        <button type="button" className="approval-approve" onClick={onApprove} disabled={loading}>{loading ? "Processing..." : isEmail ? "Approve and send" : "Approve and create"}</button>
+      </div>
+    </article>
+  );
+}
+
+function formatEventTime(start, end) {
+  try {
+    const format = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    return `${format.format(new Date(start))} – ${format.format(new Date(end))}`;
+  } catch {
+    return `${start} – ${end}`;
+  }
 }

@@ -69,7 +69,7 @@ export const agentChat=async (req, res)=>{
             interrupted:Boolean(result.__interrupt__?.length),
             interrupts:(result.__interrupt__ || []).map((item) => ({
                 id:item.id,
-                value:item.id
+                value:item.value
             }))
         });
 
@@ -92,7 +92,8 @@ export const approveTool=async (req,res)=>{
         if (!existingAgent) {
             return res.status(404).json({ message:"Agent not found" });
         }
-        const threadId = `${req.user._id.toString()}:${existingAgent._id}`;
+        const conversationId = req.body.threadId || "default";
+        const threadId = `${req.user._id.toString()}:${existingAgent._id}:${conversationId}`;
 
         const result = await resumeAgentGraph(
             existingAgent,
