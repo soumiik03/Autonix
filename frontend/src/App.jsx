@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { me } from "./features/auth";
 import { setUserData } from "../redux/userSlice";
-import Login from "./pages/Login";
+const Login = lazy(() => import("./pages/Login"));
 import { Home } from "./pages/Home";
 import { Agents } from "./pages/Agents";
 import { Integration } from "./pages/Integration";
@@ -14,6 +14,14 @@ import "./App.css";
 
 function ProtectedRoute({ children, isAuthenticated }) {
   return isAuthenticated ? children : <Navigate to="/login" replace />;
+}
+
+function RouteLoading() {
+  return (
+    <main className="login-page">
+      <p className="muted small">Loading your workspace...</p>
+    </main>
+  );
 }
 
 function App() {
@@ -40,7 +48,8 @@ function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
+      <Suspense fallback={<RouteLoading />}>
+        <Routes>
         <Route
           path="/login"
           element={isAuthenticated ? <Navigate to="/" replace /> : <Login />}
@@ -94,7 +103,8 @@ function App() {
           }
         />
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
