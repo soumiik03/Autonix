@@ -75,7 +75,6 @@ const getLastAssistantText = (messages = []) => {
 
 export const createAgentGraph = async (agent, userId) => {
   const mcptools = await getMcpTools();
-  console.log(mcptools.map((tool) => tool.name));
   const selectedCapabilities = new Set(agent.tools || []);
   const canUse = (capability) => selectedCapabilities.has(capability);
 
@@ -154,7 +153,6 @@ export const createAgentGraph = async (agent, userId) => {
               subject,
               body,
             });
-            console.log(result);
             return result;
           } catch (error) {
             console.error("MCP send email error:", error);
@@ -207,7 +205,6 @@ export const createAgentGraph = async (agent, userId) => {
               endDateTime,
               timeZone,
             });
-            console.log(result);
             return result;
           } catch (error) {
             console.error("MCP create calendar event error:", error);
@@ -491,7 +488,6 @@ ${webSearchInstructions}`;
 
   const routeAfterChat = (state) => {
     const messages = state.messages || [];
-    console.log(messages);
     const lastMessage = messages[messages.length - 1];
     if (!lastMessage?.tool_calls?.length) {
       return "__end__";
