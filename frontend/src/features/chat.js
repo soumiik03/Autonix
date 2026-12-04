@@ -18,3 +18,13 @@ export async function agentChat(message, agent) {
   return data?.aiResponse || data?.message || "";
 }
 
+export const approveTool = async (toolId) => {
+  try{
+    const { data } = await api.post("/api/chat/agent/resume", {agent,approved})
+    console.log(data)
+    return data
+  }catch(err){
+    console.error(err)
+    return err
+  }
+}
