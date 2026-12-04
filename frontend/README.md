@@ -1,16 +1,83 @@
-# React + Vite
+# Autonix
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Autonix is a workspace for creating focused AI agents. Agents can use selected capabilities such as web search, Gmail, and Google Calendar.
 
-Currently, two official plugins are available:
+## Project layout
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `frontend`: React and Vite application
+- `backend`: Express API, MongoDB models, authentication, payments, and MCP tools
 
-## React Compiler
+## Requirements
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Node.js
+- MongoDB
+- Firebase project for Google sign-in
+- Google OAuth credentials for Gmail and Google Calendar
+- Razorpay credentials for payments
 
-## Expanding the Oxlint configuration
+## Environment variables
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Create `frontend/.env` with:
+
+```env
+VITE_SERVER_URL=
+VITE_FIREBASE_API_KEY=
+```
+
+Create `backend/.env` with:
+
+```env
+PORT=
+FRONTEND_URL=
+MONGODB_URI=
+JWT_SECRET=
+MCP_AUTH_SECRET=
+ENCRYPTION_KEY=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+```
+
+Keep credentials out of source control. The backend Firebase service account file must remain ignored by Git.
+
+## Install and run
+
+Install frontend dependencies:
+
+```bash
+cd frontend
+npm install
+```
+
+Install backend dependencies:
+
+```bash
+cd backend
+npm install
+```
+
+Start the backend:
+
+```bash
+cd backend
+npm run dev
+```
+
+Start the frontend in another terminal:
+
+```bash
+cd frontend
+npm run dev
+```
+
+## Checks
+
+```bash
+cd frontend
+npm run build
+npm run lint
+```
+
+The backend currently has no test script. Its JavaScript files can be syntax-checked with Node.js.
