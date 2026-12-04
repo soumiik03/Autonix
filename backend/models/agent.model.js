@@ -9,7 +9,6 @@ const agentSchema = new mongoose.Schema({
     name: {
         type: String,
         required: true,
-        unique: true,
     },
     knowledgeBase:{
         type: String,
@@ -28,6 +27,8 @@ const agentSchema = new mongoose.Schema({
         default: true,
     },        
 }, { timestamps: true });
+
+agentSchema.index({ userId: 1, name: 1 }, { unique: true });
 
 const Agent = mongoose.model('Agent', agentSchema);
 export default Agent;
