@@ -34,6 +34,9 @@ export function SiteHeader() {
         <Link className="nav-link whitespace-nowrap text-[15px] font-medium" to="/integration">
           Integrations
         </Link>
+        <Link className="nav-link whitespace-nowrap text-[15px] font-medium" to="/pricing">
+          Pricing
+        </Link>
         <span className="nav-divider mx-1" aria-hidden="true" />
         <Button
           variant="ghost"
