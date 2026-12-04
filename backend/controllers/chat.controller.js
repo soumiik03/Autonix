@@ -1,4 +1,7 @@
-import { createAgentGraph } from "../utils/agentGraph.js";
+import {
+    createAgentGraph,
+    resumeAgentGraph,
+} from "../utils/agentGraph.js";
 import chatGraph from "../utils/chatGraph.js";
 import { HumanMessage } from "@langchain/core/messages";
 import Agent from "../models/agent.model.js";
@@ -31,6 +34,13 @@ export const chat=async (req, res)=>{
     }    
 }
 
+const formatResult=(result)=>{
+    const lastMessage=result.messages[result.messages.length-1].content;
+    return {
+        aiResponse: lastMessage,
+    };
+}
+
 export const agentChat=async (req, res)=>{
     try{
         const { messages,agent } = req.body;
@@ -54,7 +64,14 @@ export const agentChat=async (req, res)=>{
         })
 
         const lastMessage=result.messages[result.messages.length-1].content;
-        return res.status(200).json({ aiResponse: lastMessage });
+        return res.status(200).json({ 
+            aiResponse: lastMessage,
+            interrupted:Boolean(result.__interrupt__?.length),
+            interrupts:(result.__interrupt__ || []).map((item) => ({
+                id:item.id,
+                value:item.id
+            }))
+        });
 
     }catch(err){
         console.error(err);
@@ -65,4 +82,29 @@ export const agentChat=async (req, res)=>{
         }
         return res.status(500).json({error:"Internal server error"})
     }    
+}
+
+export const approveTool=async (req,res)=>{
+    try {
+        const { agent,approved } = req.body;
+        const userId = req.user._id;
+        const existingAgent = await Agent.findOne({ name: agent });
+        if (!existingAgent) {
+            return res.status(404).json({ message:"Agent not found" });
+        }
+        const threadId = `${req.user._id.toString()}:${existingAgent._id}`;
+
+        const result = await resumeAgentGraph(
+            existingAgent,
+            threadId,
+            userId,
+            approved,
+        );
+
+        return res.status(200).json(result);
+    } catch (error) {
+        return res.status(500).json({
+            message:"approve tool controler failed",
+        });
+    }
 }

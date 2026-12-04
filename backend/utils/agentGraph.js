@@ -1,6 +1,11 @@
 import { SystemMessage, ToolMessage } from "@langchain/core/messages";
 import { ChatGroq } from "@langchain/groq";
-import { StateGraph, MessagesAnnotation, interrupt } from "@langchain/langgraph";
+import {
+  StateGraph,
+  MessagesAnnotation,
+  interrupt,
+  Command,
+} from "@langchain/langgraph";
 import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
 import { MongoClient } from "mongodb";
@@ -493,3 +498,40 @@ Use web_search for current weather, latest news, and any information that may ha
   const chatAgentGraph = workflow.compile({ checkpointer });
   return chatAgentGraph;
 };
+
+
+export const resumeAgentGraph = async (agent,threadId,userId,approved,) => {
+  
+  if (!threadId) {
+    throw new Error("threadId is required.");
+  }
+  if (!userId) {
+    throw new Error("Authenticated userId is required.");
+  }
+  if (typeof approved !== "boolean") {
+    throw new Error("approved must be true or false.");
+  }
+
+  const graph = await createAgentGraph(agent, userId);
+
+  const result = await graph.invoke(
+    new Command({
+      resume: { approved },
+    }),
+    {
+      configurable: { thread_id: threadId },
+      recursionLimit: 15,
+    },
+  );
+
+  const lastMessage = result.messages[result.messages.length - 1].content;
+  return {
+    aiResponse: lastMessage,
+    interrupted: Boolean(result.__interrupt__?.length),
+    interrupts: (result.__interrupt__ || []).map((item) => ({
+      id: item.id,
+      value: item.value,
+    })),
+  };
+};
+  
