@@ -12,7 +12,10 @@ const adapter = new MCPAdapter({
     autonix:{
         transport:"stdio",
         command:process.execPath,
-        args:[serverPath]
+        args:[serverPath],
+        env: {
+          ...process.env,
+        }  
     }
     
   },
