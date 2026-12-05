@@ -12,23 +12,6 @@ An AI-agent workspace where you create focused agents with custom instructions a
 </div>
 
 ---
-
-## Table of Contents
-
-- [Why Autonix](#why-autonix)
-- [Features](#features)
-- [How It Works](#how-it-works)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
-- [API Reference](#api-reference)
-- [Chat Memory](#chat-memory)
-- [Quality Checks](#quality-checks)
-- [Security](#security)
-- [Roadmap](#roadmap)
-
----
-
 ## Why Autonix
 
 General-purpose chat assistants rarely have the right tools or the right instructions for a specific job. You end up repeating context, pasting data in manually, and trusting a single assistant to do everything.
@@ -79,6 +62,14 @@ flowchart LR
 5. Usage is tracked as credits, which you can top up through Razorpay.
 
 ---
+## Screenshots
+
+<img width="1870" height="857" alt="image" src="https://github.com/user-attachments/assets/76d48062-f8c1-4bce-846b-bbccd918d33c" />
+<img width="1881" height="850" alt="image" src="https://github.com/user-attachments/assets/081828fd-18bb-4a4d-9751-7355cf36b47e" />
+<img width="1892" height="851" alt="image" src="https://github.com/user-attachments/assets/fd705677-1120-41c9-9ebb-88f212ef7eb6" />
+
+---
+
 
 ## Tech Stack
 
