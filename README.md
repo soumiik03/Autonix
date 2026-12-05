@@ -221,23 +221,6 @@ The backend currently has no test or lint script.
 
 ---
 
-## Security
-
-- Never commit `.env` files, service-account keys, OAuth secrets, or payment secrets.
-- Use strong, private values for `JWT_SECRET`, `MCP_AUTH_SECRET`, and `ENCRYPTION_KEY`.
-- Configure production OAuth redirect URIs, frontend origins, and Firebase settings for your deployed domains.
-- Sensitive actions (sending email, creating calendar events) require explicit user approval.
-
----
-
-## Roadmap
-
-- [ ] Persistent profile memory across conversations
-- [ ] Chat-history restoration and a conversation list
-- [ ] Backend test suite and lint script
-
----
-
 <div align="center">
 
 Built by [Soumik](https://github.com/soumiik03) 
